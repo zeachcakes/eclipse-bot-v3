@@ -6,6 +6,12 @@ decision-makers: Kanishk Gupta
 
 # Schema preparation before development startup
 
+Updated on 2026-12-10: a server no longer names its schema module in a
+`schemaPreparation` block. The server convention finds it through the
+server's project dependencies, so every Java service prepares its schema on
+`bootRun` without a separate setting. The lifecycle and the database rules
+below are unchanged.
+
 Current getting-started and startup instructions are in the
 [development guide](../development.md). This decision records the configuration
 and lifecycle behind that workflow.
@@ -38,13 +44,22 @@ and ordinary build behavior remain unchanged.
 
 ### Startup lifecycle
 
-A participating server identifies its schema module in its Gradle configuration:
+A server identifies its schema module by declaring it as a project dependency,
+which it needs anyway to compile against the generated jOOQ model:
 
 ```groovy
-schemaPreparation {
-    schemaProjectPath = ':services:catalog:schema'
+dependencies {
+    implementation project(':services:catalog:schema')
 }
 ```
+
+The server convention makes `bootRun` depend on the `prepareSchema` task of
+every project dependency that applies `service-schema-conventions`. It reads
+the dependencies declared on the server itself, not transitive ones. It makes
+Gradle configure each of those projects first, so the result does not depend
+on the configuration order or on configure-on-demand. A server without a schema dependency starts
+without database tasks. Gradle runs each `prepareSchema` task once per
+invocation, also when several started servers share one schema module.
 
 The schema module declares the required base tables, using unqualified names
 within its configured schema:
@@ -58,9 +73,7 @@ schemaDatabase {
 }
 ```
 
-`requiredTables` must be a nonempty list. The server still declares its schema
-module as a project dependency. The server convention connects `bootRun` to that
-module's `prepareSchema` task. The ordered execution is:
+`requiredTables` must be a nonempty list. The ordered execution is:
 
 ```text
 validate connection settings
