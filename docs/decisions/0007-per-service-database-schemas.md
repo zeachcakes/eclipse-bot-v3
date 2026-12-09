@@ -152,7 +152,7 @@ For a service named `orders`:
 1. Create `services/orders/schema` and `services/orders/server`, each with a `build.gradle`. The root build discovers them (ADR 0005).
 2. Apply `service-schema-conventions` in the schema module, with `schemaName = 'orders'`, `connectionKey = 'orders'` and `generatedPackage = 'com.clashofclans.eclipse.orders.jooq'`.
 3. Create the `orders` schema and its two roles, and add orders-only migrations to the schema module.
-4. Apply `spring-boot-server-conventions` in the server module, declare `implementation project(':services:orders:schema')`, and set its main class.
+4. Apply `spring-boot-server-conventions` in the server module, declare `implementation project(':services:orders:schema')`, and set its main class. Its Gradle `bootRun` then prepares that schema before startup (ADR 0011).
 5. Supply `ORDERS_DB_*` for migration, `ORDERS_APP_DB_*` and `ORDERS_R2DBC_URL` for runtime, and set the `orders` schema in the runtime configuration.
 6. Run `./gradlew :services:orders:schema:prepareSchema --no-configuration-cache`, then build.
 

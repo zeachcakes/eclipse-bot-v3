@@ -1,23 +1,28 @@
-import buildlogic.SchemaPreparationExtension
-
 plugins {
     id 'java-core-conventions'
     id 'org.springframework.boot'
 }
 
 def catalog = extensions.getByType(VersionCatalogsExtension).named('libs')
-def preparation = extensions.create('schemaPreparation', SchemaPreparationExtension)
 
+// Starting a server through Gradle prepares the schema modules it declares as project
+// dependencies, so a service needs no separate setting for it. Gradle runs each prepareSchema
+// task once per invocation, even when several started servers share a schema module.
+//
+// The check reads the plugins of each dependency project, so that project must be configured
+// first. evaluationDependsOn guarantees this whatever the configuration order, also with
+// configure-on-demand, where Gradle otherwise configures only the requested project.
 afterEvaluate {
-    if (preparation.schemaProjectPath.present) {
-        def schemaPath = preparation.schemaProjectPath.get()
-        if (!schemaPath.startsWith(':') || findProject(schemaPath) == null) {
-            throw new GradleException("${project.path}: schemaPreparation.schemaProjectPath must name an existing absolute project path.")
-        }
-        preparation.schemaProjectPath.finalizeValue()
-        tasks.named('bootRun') {
-            dependsOn schemaPath == ':' ? ':prepareSchema' : "${schemaPath}:prepareSchema"
-        }
+    configurations.runtimeClasspath.allDependencies.withType(ProjectDependency).each {
+        evaluationDependsOn(it.path)
+    }
+}
+tasks.named('bootRun') {
+    dependsOn {
+        configurations.runtimeClasspath.allDependencies.withType(ProjectDependency)
+            .collect { project.project(it.path) }
+            .findAll { it.pluginManager.hasPlugin('service-schema-conventions') }
+            .collect { it.path == ':' ? ':prepareSchema' : "${it.path}:prepareSchema" }
     }
 }
 

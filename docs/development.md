@@ -145,6 +145,10 @@ Spring Boot. Existing tables and data are preserved. Applied migrations are not
 replayed. Inconsistent history or a missing table from an applied migration
 causes startup to fail rather than recreate the table. Press **Ctrl+C** to stop.
 
+Every Java server gets this preparation from its Gradle convention: `bootRun`
+prepares each schema module that the server declares as a project dependency,
+once per run. A new service needs no other setting for it.
+
 The task includes `--no-configuration-cache`, which database preparation
 requires. If calling Gradle directly, use:
 
