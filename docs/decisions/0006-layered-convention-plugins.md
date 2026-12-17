@@ -9,6 +9,11 @@ decision-makers: Kanishk Gupta
 Updated by [ADR 0010](0010-centralized-development-workflow.md): the convention
 build now includes Jupiter regression tests for database-settings resolution.
 The layered plugin architecture remains unchanged.
+[ADR 0014](0014-blocking-servers-on-virtual-threads.md) changes the contents of
+`spring-boot-server-conventions`: it drops WebFlux, R2DBC, the R2DBC driver
+and Reactor test support, and adds Spring MVC and Actuator for a blocking stack
+on virtual threads. [ADR 0015](0015-java-testing-and-code-quality.md) adds
+Spotless, JaCoCo and ArchUnit to the Java checks.
 
 ## Context and Problem Statement
 
