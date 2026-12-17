@@ -1,5 +1,5 @@
 # Language runtimes are recorded in docs/decisions/0001-language-runtimes.md.
-# Adding or removing a runtime needs a new ADR.
+# Record there any runtime that is added or removed, or that changes role.
 
 min_version = "2026.9.12"
 

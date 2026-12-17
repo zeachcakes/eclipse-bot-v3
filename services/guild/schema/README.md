@@ -388,14 +388,18 @@ with its source, failure class and tests.
   notify without another automatic kick. A decision is not a completed Discord
   kick.
 - **Kick worker.** A worker takes a kick that still owes an attempt and claims
-  it with a lease and a token before it calls Discord. A result is accepted
-  once, and only with the token of the latest claim, so a worker whose claim
-  was taken over cannot spend an attempt or release the newer claim. A failed
-  or uncertain kick is tried again: `kick_max_attempts` attempts in all, 3 by
-  default, and `kick_retry_seconds` between them, 300 by default. The attempt
-  limit is fixed when the kick is decided. After an uncertain attempt, or a
-  claim that expired without a result, the worker first checks that the member
-  is still in the server and records a succeeded attempt if they are gone.
+  it with a lease and a token before it calls Discord. A late result is kept
+  for its own attempt, but only the token of the latest claim may change the
+  decision, so a worker whose claim was taken over cannot spend an attempt or
+  release the newer claim. A failed or uncertain kick is tried again:
+  `kick_max_attempts` attempts in all, 3 by default, and `kick_retry_seconds`
+  between them, 300 by default. The attempt limit is fixed when the kick is
+  decided. After an uncertain attempt, or a claim that expired without a
+  result, the worker looks for evidence before it tries again. The attempt
+  succeeded only if the audit log has the bot's own entry for the kick. It
+  failed only if the member is still present in the stay that the attempt
+  targeted. A missing member proves nothing, because they may have left or been
+  removed by hand. Without evidence the attempt stays uncertain (SR-MOD-09).
   After the last attempt the kick stays failed or uncertain for leadership.
 - **Revocations and kicks.** A revoked warning cancels a kick that still owes
   an attempt when the member has fewer than five active warnings in that

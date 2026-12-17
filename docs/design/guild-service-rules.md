@@ -90,8 +90,8 @@ feature/workstream row, then only the rule sections needed for that task.
 
 Accepted choices must also reach their owning feature specification. The
 specifications still call transfer expiry, kick recovery, and report
-creation/replacement behavior open in places where ADR 0012 and this catalog
-record selected behavior. Propagate those accepted choices before declaring
+creation/replacement behavior open in places where this catalog records
+selected behavior. Propagate those accepted choices before declaring
 the corresponding workstream complete; keep genuinely unresolved `DEC` items
 open. An ADR note alone cannot waive an agreed requirement such as MOD-009.
 
@@ -105,14 +105,16 @@ and `150_runtime_paths.sql`, most of which were dropped with the functions
 ### SR-CTX-01 One transaction per command
 
 Every command and every worker step runs in one JDBC transaction through jOOQ,
-inside the blocking boundary of
-[ADR 0007](../decisions/0007-per-service-database-schemas.md): a
-`TransactionTemplate` on `jdbcTransactionManager`, inside `Mono.fromCallable`
-on `jdbcScheduler`. The checks, the writes and the derived writes of one rule
-belong to that transaction. In the SQL, triggers made derived writes part of
-the same statement; in Java, the method that writes the source row also writes
-the derived rows, before the commit. Never split one rule across a JDBC and an
-R2DBC transaction.
+on the blocking stack of
+[ADR 0014](../decisions/0014-blocking-servers-on-virtual-threads.md). The
+handler opens it through the transaction runner port, whose adapter uses a
+`TransactionTemplate`
+([ADR 0013](../decisions/0013-domain-driven-design-with-command-handlers.md)).
+The checks, the writes and the derived writes of one rule belong to that
+transaction. In the SQL, triggers made derived writes part of the same
+statement; in Java, the method that writes the source row also writes the
+derived rows, before the commit. Never split one rule across two
+transactions.
 
 ### SR-CTX-02 Clock
 
@@ -311,7 +313,8 @@ counts.
 | CWL and custom-event staff | Held `co_leader` or `admin` | Late signups, manual plans, assignments, pins, bench overrides, custom events |
 | Select CWL clans | Held `leadership`, `co_leader` or `admin` | CWL clan selection |
 | Read Clan Games results | Held `leadership` only | Member pass/fail results |
-| Manage developers, read configuration history | Developer only | Allowlist changes, configuration change history |
+| Manage developers | Owner developer only (SR-CFG-12) | Allowlist changes |
+| Read configuration history | Developer only | Configuration change history |
 | Own account | The member with a current link to the account | Profile refresh, CWL and custom-event signups for that account |
 | Own history | The subject of the history | Own warning and moderation history |
 
@@ -3009,6 +3012,7 @@ an identity or a measure, outside the projections that the service rebuilds.
 | Facts | every `fact_*` table, `player_verification`, `war_participant`, `warning`, `warning_revocation`, `clan_membership_poll`, `war_poll`, `raid_poll`, `cwl_group_poll`, `clan_games_counter_read`, `clan_games_participation_evidence`, `custom_roster_revision`, `custom_roster_account`, `cwl_plan_assignment`, `notification_kafka_receipt` | `INSERT` only, except the columns below |
 | Fact columns | `fact_api_fetch_attempt` | `UPDATE (completed_at, http_status, outcome, error_code)` |
 | Fact columns | `fact_war_attack` | `UPDATE (last_observed_at)` |
+| Fact columns | `fact_moderation_action_attempt` | `UPDATE (started_at, attempted_at, recorded_at, outcome, http_status, diagnostic_code)`, each set once (SR-MOD-09, SR-MOD-10) |
 | Fact columns | `fact_notification_dispatch_attempt` | `UPDATE (started_at, finished_at, outcome, recorded_at, discord_message_id, http_status, error_code)`, each set once (SR-NTF-09) |
 | Fact columns | `fact_cwl_export_attempt` | `UPDATE (outcome, artifact_reference, error_code, completed_at)`, set once after a Sheets write (SR-CWL-17) |
 | Fact columns | `clan_games_member_account_input` | `INSERT`; `UPDATE (account_assessment_key)`, set once |
@@ -3032,7 +3036,7 @@ an identity or a measure, outside the projections that the service rebuilds.
 | Delivery | `notification_report` | `INSERT`; `UPDATE (discord_message_id, message_confirmed_at, latest_revision)` |
 | Delivery | `notification_role_target` | `INSERT`; `UPDATE (generation)` |
 | Delivery | `notification_role_source_requirement` | `INSERT`, `DELETE` |
-| Delivery | `notification_managed_role`, `notification_role_generation`, `notification_role_generation_requirement`, `notification_catchup_input`, `notification_cwl_context`, `notification_mention_role`, `notification_mention_user`, `notification_raid_report_context`, `notification_clan_games_report_context`, `notification_clan_games_report_assessment`, `notification_clan_games_report_progress`, `notification_cwl_signups_context` | `INSERT` |
+| Delivery | `notification_managed_role`, `notification_role_generation`, `notification_role_generation_requirement`, `notification_catchup_input`, `notification_cwl_context`, `notification_mention_role`, `notification_mention_user`, `notification_raid_report_context`, `notification_clan_games_report_context`, `notification_clan_games_report_assessment`, `notification_clan_games_report_progress`, `notification_cwl_signups_context`, `notification_moderation_context`, `notification_raid_start_context` | `INSERT` |
 | Configuration | `guild_settings` | `INSERT`; `UPDATE` of every setting column except `guild_key`, `chat_xp_policy_key`, which has no command (SR-XP-01), and `owner_developer_user_key`, which only an operator changes (SR-CFG-12); no `DELETE` |
 | Configuration | `clan_collection_settings` | `INSERT`; `UPDATE` of every column except `clan_key`; no `DELETE` |
 | Configuration | `role_binding`, `chat_rank_role_binding` | `INSERT`, `UPDATE (role_key)`, `DELETE` |

@@ -42,7 +42,7 @@ rule, or when a grant or a constraint replaced it.
 | V2 | 188 | `_expire_account_transfers` | PL/pgSQL function | [SR-ACC-07](guild-service-rules.md#sr-acc-07-expire-transfers) |
 | V2 | 204 | `expire_account_transfers` | PL/pgSQL function | [SR-ACC-07](guild-service-rules.md#sr-acc-07-expire-transfers) |
 | V2 | 224 | `cancel_open_account_transfers` | PL/pgSQL function | [SR-ACC-12](guild-service-rules.md#sr-acc-12-cancel-the-open-requests-of-an-ended-link) |
-| V2 | 250 | `require_one_primary_account` | trigger function | [SR-ACC-13](guild-service-rules.md#sr-acc-13-exactly-one-primary) |
+| V2 | 250 | `require_one_primary_account` | trigger function | [SR-ACC-13](guild-service-rules.md#sr-acc-13-at-most-one-primary) |
 | V2 | 283 | `request_account_transfer` | PL/pgSQL function | [SR-ACC-04](guild-service-rules.md#sr-acc-04-request-a-transfer) |
 | V2 | 322 | `decide_account_transfer` | PL/pgSQL function | [SR-ACC-05](guild-service-rules.md#sr-acc-05-decide-a-transfer) |
 | V2 | 364 | `link_player_account` | PL/pgSQL function | [SR-ACC-09](guild-service-rules.md#sr-acc-09-link-an-account) |
@@ -208,7 +208,7 @@ Rows that share a line were created by one loop in that migration.
 
 | File | Line | Trigger | Table | Timing | Function | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| V2 | 278 | `account_link_primary_consistency` | `account_link` | AFTER INSERT OR UPDATE OR DELETE | `require_one_primary_account` | [SR-ACC-13](guild-service-rules.md#sr-acc-13-exactly-one-primary) |
+| V2 | 278 | `account_link_primary_consistency` | `account_link` | AFTER INSERT OR UPDATE OR DELETE | `require_one_primary_account` | [SR-ACC-13](guild-service-rules.md#sr-acc-13-at-most-one-primary) |
 | V3 | 71 | `membership_change_complete_poll` | `fact_clan_membership_change` | BEFORE INSERT OR UPDATE | `require_complete_membership_poll` | [SR-MEM-02](guild-service-rules.md#sr-mem-02-joins-and-departures) |
 | V3 | 110 | `membership_period_evidence` | `observed_clan_membership_period` | BEFORE INSERT OR UPDATE | `validate_membership_period_evidence` | [SR-MEM-03](guild-service-rules.md#sr-mem-03-membership-periods) |
 | V3 | 165 | `membership_period_closing_evidence` | `observed_clan_membership_period` | BEFORE INSERT OR UPDATE | `require_membership_closing_evidence` | [SR-MEM-03](guild-service-rules.md#sr-mem-03-membership-periods) |
