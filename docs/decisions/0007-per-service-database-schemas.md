@@ -14,6 +14,10 @@ supersedes the startup policy below: configured Gradle `bootRun` tasks prepare
 the schema automatically, while ordinary builds still require prepared sources.
 The task graphs below describe the original decision. Current setup, startup
 and troubleshooting instructions are in the [development guide](../development.md).
+[ADR 0014](0014-blocking-servers-on-virtual-threads.md) supersedes the runtime
+access section below: Java servers use a blocking stack on virtual threads with
+JDBC-backed jOOQ as the only data access path, without WebFlux, R2DBC or the
+`jdbcScheduler`. Schema ownership, preparation and roles remain unchanged.
 
 ## Context and Problem Statement
 
@@ -117,6 +121,8 @@ compileJava, check -> verifyGeneratedJooq
 * The state file proves that the sources match the last local preparation, not that the database has not drifted. `flywayValidate` checks the database.
 
 ### Runtime access
+
+Superseded by [ADR 0014](0014-blocking-servers-on-virtual-threads.md). This section records the original decision.
 
 * Services use R2DBC for non-blocking access and JDBC-backed jOOQ for the generated model. These are two separate access paths.
 * When an R2DBC `ConnectionFactory` exists, Spring Boot backs off its JDBC `DataSource`. Its JDBC transaction manager also backs off when any transaction manager exists. So each service defines a Hikari data source bound to `app.jdbc` and a `jdbcTransactionManager`. Boot still supplies the reactive `connectionFactoryTransactionManager` and jOOQ's Spring transaction integration.

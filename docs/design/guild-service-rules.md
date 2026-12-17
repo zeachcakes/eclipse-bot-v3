@@ -105,14 +105,16 @@ and `150_runtime_paths.sql`, most of which were dropped with the functions
 ### SR-CTX-01 One transaction per command
 
 Every command and every worker step runs in one JDBC transaction through jOOQ,
-inside the blocking boundary of
-[ADR 0007](../decisions/0007-per-service-database-schemas.md): a
-`TransactionTemplate` on `jdbcTransactionManager`, inside `Mono.fromCallable`
-on `jdbcScheduler`. The checks, the writes and the derived writes of one rule
-belong to that transaction. In the SQL, triggers made derived writes part of
-the same statement; in Java, the method that writes the source row also writes
-the derived rows, before the commit. Never split one rule across a JDBC and an
-R2DBC transaction.
+on the blocking stack of
+[ADR 0014](../decisions/0014-blocking-servers-on-virtual-threads.md). The
+handler opens it through the transaction runner port, whose adapter uses a
+`TransactionTemplate`
+([ADR 0013](../decisions/0013-domain-driven-design-with-command-handlers.md)).
+The checks, the writes and the derived writes of one rule belong to that
+transaction. In the SQL, triggers made derived writes part of the same
+statement; in Java, the method that writes the source row also writes the
+derived rows, before the commit. Never split one rule across two
+transactions.
 
 ### SR-CTX-02 Clock
 
