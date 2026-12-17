@@ -8,18 +8,18 @@ decision-makers: Kanishk Gupta
 
 ## Context and Problem Statement
 
-The repository pins its development tools with mise. Until now it pinned no language runtime, because choosing one is the stack decision for the bot. Adding linters, formatters and pre-commit needs runtimes, and the bot itself needs a base stack. Which runtimes do we pin, and what is each one for?
+The repository pins its development tools with mise. The linters, formatters and pre-commit hooks need language runtimes, and the bot itself needs a base stack. Which runtimes do we pin, and what is each one for?
 
 ## Decision Outcome
 
 Pin four runtimes in `mise.toml`:
 
-| Runtime | Version            | Role                             |
-|---------|--------------------|----------------------------------|
-| Java    | Temurin 25 (LTS)   | Base stack for the bot           |
-| Python  | 3.14               | Base stack for the bot           |
-| Node.js | 24 (LTS)           | Base stack for the bot           |
-| Ruby    | 4.0                | Dev tooling only, not in the bot |
+| Runtime | Version          | Role                                                              |
+|---------|------------------|-------------------------------------------------------------------|
+| Java    | Temurin 25 (LTS) | Backend services                                                  |
+| Node.js | 24 (LTS)         | Discord service ([ADR 0009](0009-discord-interaction-service.md)) |
+| Python  | 3.14             | Bot runtime, role not decided; repository tooling also uses it    |
+| Ruby    | 4.0              | Dev tooling only, not in the bot                                  |
 
 Java and Node.js follow their LTS lines. Exact versions and checksums live in `mise.toml` and `mise.lock`.
 
@@ -30,5 +30,5 @@ Ruby exists for tools and pre-commit hooks that need it. Bot code must not depen
 * Good, because every contributor and CI job gets the same runtime versions from `mise install`.
 * Good, because Python is also available to Python-based tools such as `pipx` and `pre-commit`.
 * Bad, because three bot runtimes mean three toolchains to build, test and keep current.
-* Open: this ADR does not decide which parts of the bot use which runtime. It also does not choose frameworks or a datastore. Record those in later ADRs.
-* Adding, removing or changing the role of a runtime needs a new ADR that supersedes this one.
+* Open: which part of the bot uses Python, how its dependencies are pinned, and whether Gradle builds it.
+* Record in this ADR any runtime that is added or removed, or that changes role.

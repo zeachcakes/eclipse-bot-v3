@@ -6,41 +6,35 @@ decision-makers: Kanishk Gupta
 
 # Schema preparation before development startup
 
-Updated on 2026-12-10: a server no longer names its schema module in a
-`schemaPreparation` block. The server convention finds it through the
-server's project dependencies, so every Java service prepares its schema on
-`bootRun` without a separate setting. The lifecycle and the database rules
-below are unchanged.
-
-Current getting-started and startup instructions are in the
-[development guide](../development.md). This decision records the configuration
-and lifecycle behind that workflow.
-
 ## Context and Problem Statement
 
-[ADR 0007](0007-per-service-database-schemas.md) separates database preparation
-from compilation and startup. [ADR 0010](0010-centralized-development-workflow.md)
-wraps those operations with root mise tasks. A developer must therefore run
-`catalog:prepare` before `catalog:dev`, including after a fresh checkout or clean.
+A Java server that owns a schema needs that schema migrated and its jOOQ
+classes compiled before it can start.
+[ADR 0007](0007-per-service-database-schemas.md) defines the tasks that prepare
+them. jOOQ produces Java source, so generation must finish before compilation
+and before the Spring Boot main class starts.
 
-Service startup should perform the required preparation automatically while
-preserving existing tables and data. Ordinary builds must still work without a
-live database once their generated sources have been prepared. jOOQ produces
-Java source, so generation must finish before compilation and before the Spring
-Boot main class starts.
+How does a developer start a service with one command, after a fresh checkout,
+a clean or a migration change? Existing tables and data must be preserved, and
+ordinary builds must work without a live database once the generated sources
+have been prepared.
 
 ## Considered Options
 
 - Run Flyway and jOOQ from a Spring application startup callback.
 - Make every compilation depend on database preparation.
-- Connect Gradle development startup to the existing schema preparation tasks.
+- Connect Gradle development startup to the schema preparation tasks.
 
 ## Decision Outcome
 
-Connect development startup to schema preparation through reusable conventions
-in `tools/gradle/convention-plugins`. This supersedes only the startup policy in
-ADRs 0007 and 0010. Schema ownership, configuration precedence, separate roles,
-and ordinary build behavior remain unchanged.
+Chosen option: "Connect Gradle development startup to the schema preparation
+tasks", through the server convention plugin
+([ADR 0006](0006-layered-convention-plugins.md)).
+
+- A startup callback runs too late. The application is already compiled, so it
+  cannot compile a changed jOOQ model into itself.
+- Preparation in every compilation would make ordinary builds need a live
+  database.
 
 ### Startup lifecycle
 
@@ -53,107 +47,75 @@ dependencies {
 }
 ```
 
-The server convention makes `bootRun` depend on the `prepareSchema` task of
-every project dependency that applies `service-schema-conventions`. It reads
-the dependencies declared on the server itself, not transitive ones. It makes
-Gradle configure each of those projects first, so the result does not depend
-on the configuration order or on configure-on-demand. A server without a schema dependency starts
-without database tasks. Gradle runs each `prepareSchema` task once per
-invocation, also when several started servers share one schema module.
+- The server convention makes `bootRun` depend on the `prepareSchema` task of
+  every project dependency that applies `service-schema-conventions`. A new
+  service needs no other setting for this.
+- It reads the dependencies that the server itself declares, not transitive
+  ones.
+- It makes Gradle configure each of those projects first, so the result does
+  not depend on the configuration order or on configure-on-demand.
+- Gradle runs each `prepareSchema` task once per invocation, however many
+  servers it starts.
+- A server without a schema dependency starts without database tasks.
+- Preparing one service does not prepare the schemas of other services.
 
-The schema module declares the required base tables, using unqualified names
-within its configured schema:
-
-```groovy
-schemaDatabase {
-    schemaName = 'catalog'
-    generatedPackage = 'com.clashofclans.eclipse.catalog.jooq'
-    connectionKey = 'catalog'
-    requiredTables = ['item']
-}
-```
-
-`requiredTables` must be a nonempty list. The ordered execution is:
+The steps run in this order, even when Gradle runs tasks in parallel:
 
 ```text
 validate connection settings
-  -> Flyway migration validation and pending migrations
-  -> read-only required-table checks
-  -> jOOQ generation
-  -> generated-source verification and compilation
+  -> validate the migration history and apply pending migrations
+  -> check the required tables
+  -> generate the jOOQ sources
+  -> verify the generated sources and compile
   -> bootRun
   -> Spring Boot main class
 ```
 
-Preparation must finish before compilation can inspect generated sources, even
-when Gradle executes tasks in parallel. A failed migration, table check or
-generation prevents the service from starting. Preparing one service does not
-prepare unrelated service schemas.
+A failed step stops the ones after it, so the service does not start.
 
-`mise run catalog:dev` invokes the integrated Gradle launcher with
-`--no-configuration-cache`, because the database tasks resolve credentials only
-at execution time and do not support configuration caching. See the
-[catalog development workflow](../development.md#catalog-service) for setup and
-launch commands.
-
-`catalog:prepare` remains available for explicit preparation. Ordinary
-`compileJava`, `test`, `check`, `jar`, `bootJar` and `build` invocations do not
-schedule migrations or generation. They still fail clearly when generated
-sources are missing or stale, until explicit preparation has succeeded.
+`mise run catalog:dev`
+([ADR 0010](0010-centralized-development-workflow.md)) runs the catalog
+server's `bootRun` with `--no-configuration-cache`, which the database tasks
+need (ADR 0007). The
+[catalog development workflow](../development.md#catalog-service) has the setup
+and launch commands. `catalog:prepare` runs the preparation without starting
+the service.
 
 ### Preserving the database
 
-Create the service schema and its migration/application roles outside Gradle.
-Flyway initializes a fresh schema through versioned migrations and applies only
-pending migrations on later starts. An up-to-date schema receives validation
-and read-only table checks; startup does not drop or recreate existing tables,
-truncate data or replay applied migrations.
+Flyway fills an empty schema through the versioned migrations. On later starts
+it applies only pending migrations. Startup never drops or recreates a table,
+truncates data or replays an applied migration.
 
-Flyway history validation checks migration versions and checksums, not whether
-a table was manually deleted. Required tables are therefore inspected through
-read-only `information_schema` queries in `verifySchemaTables`, after
-`flywayMigrate` and before `generateJooq`. Missing tables after a migration has already been
-applied are an error, with no attempt to reconstruct them. Existing schemas
-without a valid Flyway history also fail instead of being silently baselined.
+Flyway compares migration versions and checksums. It does not notice a table
+that someone deleted by hand. So the schema module lists the base tables it
+requires in `requiredTables`, and `verifySchemaTables` looks for them with
+read-only `information_schema` queries, after `flywayMigrate` and before
+`generateJooq`. A missing table is an error, and nothing tries to recreate it.
 
-Retain `cleanDisabled=true`, `baselineOnMigrate=false`, `createSchemas=false`,
-migration validation, and the restrictions on generic Flyway overrides.
-`flywayClean`, `flywayRepair`, `flywayBaseline` and `flywayUndo` remain disabled.
-A migration change is a new reviewed versioned file, not an edit to an applied
-migration.
+A schema that already has tables but no valid Flyway history also fails. It is
+not baselined silently. ADR 0007 has the Flyway settings that enforce this.
 
-### Configuration and runtime
+### Launches that do not prepare
 
-Gradle preparation uses the service's migration credentials; the running service
-continues to connect with its application role. Root `.env` loading and
-per-service connection precedence remain as defined in ADR 0010. No connection
-values are printed or stored in the configuration cache.
+Starting the main class directly from an IDE, or running a packaged JAR, does
+not run these Gradle tasks. Such a launch needs a prepared database and
+compiled generated classes. For automatic preparation, configure the IDE to
+use the Gradle launcher.
 
-The catalog runtime configuration is `application.yml`. Spring Flyway and SQL
-initialization remain disabled there, since Gradle completes preparation before
-launching the application.
-
-Starting the main class directly from an IDE or executing an already-built JAR
-does not execute these Gradle tasks. Such launches need a prepared database and
-compiled generated classes. Configure an IDE to run the Gradle launcher to use
-automatic preparation. A packaged application cannot compile a changed jOOQ
-model into itself during startup; production migration orchestration remains a
-separate deployment concern.
+Migration in production is a separate deployment decision.
 
 ### Consequences
 
 - Good, because one development command prepares and starts the service.
-- Good, because existing table data and the separation of migration/runtime
-  credentials are preserved.
-- Good, because ordinary builds remain independent of a live database.
-- Bad, because development startup now requires migration credentials and a
-  reachable database, and does not support the configuration cache.
-- Bad, because direct main-class and packaged-JAR launches do not provide the
-  same preparation behavior as the Gradle development launcher.
+- Good, because existing data is preserved, and the migration and runtime
+  credentials stay separate.
+- Good, because ordinary builds do not depend on a live database.
+- Bad, because development startup needs migration credentials and a reachable
+  database, and does not support the configuration cache.
+- Bad, because an IDE main-class launch or a packaged JAR does not prepare the
+  schema as the Gradle launcher does.
 
 ## More Information
 
 - [Issue 102](https://github.com/zeachcakes/eclipse-bot-v3/issues/102)
-- [ADR 0006: Layered convention plugins](0006-layered-convention-plugins.md)
-- [ADR 0007: Per-service database schemas](0007-per-service-database-schemas.md)
-- [ADR 0010: Centralized development workflow](0010-centralized-development-workflow.md)

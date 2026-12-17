@@ -154,10 +154,12 @@ Sheets ordering contract (SR-CWL-17).
 For schema work, also inspect the module's `build.gradle`, V9 grants and the
 schema guide's disposable-database procedure. `services/guild/server` does
 not exist: schema checks can run now, but runtime/concurrency cases need the
-future service and must stay pending. When starting service work, use
-`services/catalog/server` as the structural reference, especially
-`JdbcConfiguration.java`, alongside ADR 0007/0009 and SR-CTX. Use the
-workstream table for that implementation order.
+future service and must stay pending. When starting service work, follow the
+[Java services guide](../java-services.md),
+[ADR 0013](../decisions/0013-domain-driven-design-with-command-handlers.md),
+[ADR 0014](../decisions/0014-blocking-servers-on-virtual-threads.md) and
+SR-CTX; `services/catalog/server` shows the Spring Boot setup of the blocking
+stack. Use the workstream table for that implementation order.
 
 ## Documents
 
@@ -317,7 +319,7 @@ work, not blanket requests for owner approval.
 
 ### Accepted decisions awaiting specification updates
 
-These are already selected in ADR 0012/the catalog; do not ask the owner to
+These are already selected in the rule catalog; do not ask the owner to
 select them again. Their source specifications still describe portions as
 open. Propagate the accepted behavior when implementing the affected slice:
 
@@ -340,7 +342,7 @@ authoritative even where no historical SQL rule exists.
 
 | Order | Workstream and requirement coverage | Catalog | Dependencies |
 | --- | --- | --- | --- |
-| 1 | Service skeleton, blocking jOOQ boundary, clock, locks and independent database-test task; transaction/restart foundations of NOTIFY-003/004 | SR-CTX, SR-TEST | none |
+| 1 | Service skeleton, transaction runner port, clock, locks and independent database-test task; transaction/restart foundations of NOTIFY-003/004 | SR-CTX, SR-TEST | none |
 | 2 | Identities, configuration commands and change history; CFG requirements and configuration acceptance scenarios | SR-CFG, SR-AUTH | 1 |
 | 3 | Discord presence/held roles, the member list sync and current permission evidence; CFG-003–005/009–011, MEM-016 | SR-DSC-01–05/07, SR-AUTH | 2 |
 | 4 | Atomic operation intent, typed source context and mentions; NOTIFY-003/004/014 | SR-NTF-01/02 | 2 |

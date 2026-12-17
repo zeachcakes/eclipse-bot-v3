@@ -8,27 +8,18 @@ decision-makers: Kanishk Gupta
 
 ## Context and Problem Statement
 
-[ADR 0002](0002-gradle-build-tool.md) makes the Java build a multi-project Gradle build, where each part of the bot becomes a subproject. The bot will have several services, and each service has its own `build.gradle`. If every build file declares its own dependency versions and its own Java, repository and test setup, the services drift apart. Where do dependency versions live, and how do services share build configuration?
+[ADR 0002](0002-gradle-build-tool.md) makes the Java build a multi-project Gradle build. The bot has several services, and each Gradle module has its own `build.gradle`. If every build file declares its own dependency versions and its own Java, repository and test setup, the services drift apart. Where do dependency versions live, and how do services share build configuration?
 
 ## Decision Outcome
 
-> [ADR 0005](0005-convention-plugins-included-build.md) supersedes the `buildSrc/` convention plugins below and the "plus an `include`" consequence. The version catalog decision still stands.
-
-Generate the build layout with `./gradlew init --type java-application --split-project --dsl groovy --test-framework junit-jupiter --java-version 25`, from Gradle 9.7.1. Keep its version catalog, convention plugins and `gradle.properties`, and delete the sample `app`, `list` and `utilities` subprojects.
-
-* `gradle/libs.versions.toml` is the version catalog. Every dependency and plugin version for the Gradle build lives there. Build scripts reference entries as `libs.<alias>` and never write a version inline.
-* `buildSrc/` holds convention plugins written as Groovy precompiled script plugins:
-  * `buildlogic.java-common-conventions` applies `java`, uses Maven Central, sets the Java 25 toolchain, and adds JUnit Jupiter on the JUnit Platform.
-  * `buildlogic.java-application-conventions` adds the `application` plugin. Services apply it.
-  * `buildlogic.java-library-conventions` adds the `java-library` plugin. Shared libraries apply it.
-* Precompiled script plugins cannot use the generated `libs` accessors. They look entries up with `versionCatalogs.named('libs').findLibrary('<alias>')`, which reads the catalog of the project that applies the plugin. `buildSrc/settings.gradle` also imports the catalog, so `buildSrc/build.gradle` can use `libs.<alias>` for plugin dependencies.
-* `gradle.properties` turns on the configuration cache.
-* `gradle init` also rewrites `.gitignore`, `.gitattributes` and the wrapper files, and drops the wrapper's `distributionSha256Sum`. Those changes were reverted. Do the same if `init` is ever run again.
+* `gradle/libs.versions.toml` is the only [version catalog](https://docs.gradle.org/current/userguide/version_catalogs.html). It serves the root build and the plugin build in `tools/gradle`. Every dependency and plugin version for these builds lives there.
+* Build scripts refer to catalog entries by alias, as `libs.<alias>`, and never write a version inline. The scripts of the convention plugins look up the same aliases by name ([ADR 0005](0005-convention-plugins-included-build.md)). A library whose version comes from a BOM, such as the Spring Boot BOM or the JUnit BOM, has an alias without a version.
+* Services and libraries share build configuration through convention plugins. ADR 0005 decides where the plugins live and how they are written. [ADR 0006](0006-layered-convention-plugins.md) decides what they contain and how related versions stay aligned.
+* `settings.gradle` declares Maven Central as the dependency repository for every module. The build fails if a module declares its own repository.
+* `gradle.properties` turns on the configuration cache. The convention plugins work with it, except for the database tasks ([ADR 0007](0007-per-service-database-schemas.md)).
+* The catalog covers only code that Gradle builds. npm owns the Node.js dependencies ([ADR 0010](0010-centralized-development-workflow.md)).
 
 ### Consequences
 
 * Good, because a version bump is a one-line change in `gradle/libs.versions.toml` that every service picks up.
-* Good, because a new service needs only a `build.gradle` that applies one convention plugin, plus an `include` in `settings.gradle`.
-* Bad, because any change under `buildSrc/` invalidates the whole build. If that slows builds down, move the convention plugins to a `build-logic` included build.
-* Bad, because convention plugins use the string-based catalog API, so a wrong alias fails at configuration time, not at compile time.
-* Open: the catalog covers only code that Gradle builds. How Python and Node.js pin their dependencies, and whether Gradle drives those builds, is still open from ADR 0002.
+* Good, because a new module needs only a `build.gradle` that applies one convention plugin and adds the module's own settings. No build logic is copied.
