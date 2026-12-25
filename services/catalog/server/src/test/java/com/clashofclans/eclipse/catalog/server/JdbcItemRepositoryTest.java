@@ -1,8 +1,8 @@
 package com.clashofclans.eclipse.catalog.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -11,76 +11,44 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
-import reactor.core.scheduler.Scheduler;
-import reactor.core.scheduler.Schedulers;
-import reactor.test.StepVerifier;
 
 class JdbcItemRepositoryTest {
     @Test
-    void defersTheWholeTransactionUntilScheduledSubscriptionAndReturnsTheResult() {
-        var work = new ArrayDeque<Runnable>();
-        Scheduler scheduler = Schedulers.fromExecutor(work::add);
+    void runsTheQueryInOneCommittedTransactionOnTheCallingThreadAndReturnsTheResult() {
         var transactions = new RecordingTransactionManager();
         var queries = new AtomicInteger();
-        try {
-            var repository = new JdbcItemRepository(() -> {
-                assertThat(transactions.active).isTrue();
-                queries.incrementAndGet();
-                return 7;
-            }, new TransactionTemplate(transactions), scheduler);
+        var caller = Thread.currentThread();
+        var repository = new JdbcItemRepository(() -> {
+            assertThat(transactions.active).isTrue();
+            assertThat(Thread.currentThread()).isSameAs(caller);
+            queries.incrementAndGet();
+            return 7;
+        }, new TransactionTemplate(transactions));
 
-            var result = repository.countItems();
-            assertThat(work).isEmpty();
-            assertThat(queries).hasValue(0);
-            assertThat(transactions.started).isZero();
+        assertThat(repository.countItems()).isEqualTo(7);
 
-            StepVerifier.create(result)
-                    .then(() -> {
-                        assertThat(queries).hasValue(0);
-                        assertThat(transactions.started).isZero();
-                        assertThat(work).hasSize(1);
-                        work.removeFirst().run();
-                    })
-                    .expectNext(7)
-                    .verifyComplete();
-
-            assertThat(queries).hasValue(1);
-            assertThat(transactions.started).isEqualTo(1);
-            assertThat(transactions.committed).isEqualTo(1);
-            assertThat(transactions.rolledBack).isZero();
-            assertThat(transactions.active).isFalse();
-        } finally {
-            scheduler.dispose();
-        }
+        assertThat(queries).hasValue(1);
+        assertThat(transactions.started).isEqualTo(1);
+        assertThat(transactions.committed).isEqualTo(1);
+        assertThat(transactions.rolledBack).isZero();
+        assertThat(transactions.active).isFalse();
     }
 
     @Test
-    void propagatesTheOriginalFailureAndRollsBackInsideTheScheduledWork() {
-        var work = new ArrayDeque<Runnable>();
-        Scheduler scheduler = Schedulers.fromExecutor(work::add);
+    void propagatesTheOriginalFailureAndRollsBack() {
         var transactions = new RecordingTransactionManager();
         var failure = new IllegalStateException("query failed");
-        try {
-            var repository = new JdbcItemRepository(() -> {
-                assertThat(transactions.active).isTrue();
-                throw failure;
-            }, new TransactionTemplate(transactions), scheduler);
+        var repository = new JdbcItemRepository(() -> {
+            assertThat(transactions.active).isTrue();
+            throw failure;
+        }, new TransactionTemplate(transactions));
 
-            StepVerifier.create(repository.countItems())
-                    .then(() -> {
-                        assertThat(transactions.started).isZero();
-                        work.removeFirst().run();
-                    })
-                    .expectErrorSatisfies(error -> assertThat(error).isSameAs(failure))
-                    .verify();
+        assertThatThrownBy(repository::countItems).isSameAs(failure);
 
-            assertThat(transactions.started).isEqualTo(1);
-            assertThat(transactions.committed).isZero();
-            assertThat(transactions.rolledBack).isEqualTo(1);
-            assertThat(transactions.active).isFalse();
-        } finally {
-            scheduler.dispose();
-        }
+        assertThat(transactions.started).isEqualTo(1);
+        assertThat(transactions.committed).isZero();
+        assertThat(transactions.rolledBack).isEqualTo(1);
+        assertThat(transactions.active).isFalse();
     }
 
     private static final class RecordingTransactionManager implements PlatformTransactionManager {

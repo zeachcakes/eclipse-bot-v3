@@ -10,7 +10,7 @@ will be added to the Java backend.
 
 ## Stack
 
-- Java services on Spring Boot (WebFlux), built with Gradle.
+- Java services on Spring Boot with virtual threads, built with Gradle.
 - TypeScript and discord.js for Discord interactions, built with npm.
 - PostgreSQL 18, with Flyway migrations and jOOQ.
 - Java, Python and Node.js are the base runtimes ([ADR 0001](docs/decisions/0001-language-runtimes.md)). Java and Node.js are used so far.

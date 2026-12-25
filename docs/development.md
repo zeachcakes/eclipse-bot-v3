@@ -85,12 +85,11 @@ Fill in these root `.env` settings using local development credentials:
 | `POSTGRES_PORT` | Local port; use `5432` unless another local database occupies it |
 | `CATALOG_DB_URL` | PostgreSQL JDBC URL, for example `jdbc:postgresql://localhost:5432/eclipse_bot` |
 | `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | Migration role and its password |
-| `CATALOG_R2DBC_URL` | Runtime reactive URL, for example `r2dbc:postgresql://localhost:5432/eclipse_bot` |
 | `CATALOG_APP_DB_USER`, `CATALOG_APP_DB_PASSWORD` | Application role and its password |
 
-Use your chosen database name and port in both URLs. Keep migration and
-application credentials separate. The JDBC URL must not contain credentials.
-Write out the R2DBC URL explicitly rather than deriving it from the JDBC URL.
+Use your chosen database name and port in the URL. Migration and the running
+service share the JDBC URL but use separate credentials. The JDBC URL must not
+contain credentials.
 
 ```sh
 mise run db:up
@@ -287,7 +286,6 @@ Add `--save-dev` for a development dependency. Commit `package.json` and
 | Flyway reports no PostgreSQL database plugin | Keep `flyway-database-postgresql` on the convention-plugin classpath, as described in ADR 0006 |
 | Listing Gradle tasks asks for database credentials | Treat this as a regression: settings should be resolved only when a database task executes |
 | An ordinary build starts migrations or code generation | Treat this as a regression: preparation should be selected only explicitly or through service startup |
-| No JDBC `DataSource` or jOOQ `DSLContext` exists at runtime | Retain the explicit JDBC configuration; R2DBC causes Spring Boot's JDBC auto-configuration to back off |
 
 For Discord token, command, and installation issues, see the
 [service troubleshooting guide](../services/discord/README.md#troubleshooting).
