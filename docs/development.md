@@ -99,6 +99,14 @@ Compose starts PostgreSQL and waits for readiness. Its volume preserves data
 between runs. On an existing volume, changing `POSTGRES_*` in `.env` does not
 rename the initialized database or change existing database passwords.
 
+A volume that still holds PostgreSQL 18 data stops the PostgreSQL 19 container
+from starting. The startup script of the image exits with
+"there appears to be PostgreSQL data in", which `docker compose logs postgres`
+shows. Either upgrade the data with `pg_upgrade`, which needs the binaries of
+both versions, or recreate the volume with `docker compose down -v`. That
+command deletes **all local data in the volume**. Afterwards, run
+`mise run db:up` and provision the schemas again.
+
 ### Provision the catalog schema once
 
 Gradle and Flyway do not create database roles or the service schema. For a new
