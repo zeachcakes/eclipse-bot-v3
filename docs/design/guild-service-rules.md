@@ -1722,11 +1722,13 @@ Source: `revoke_warning`, `revoke_warning_command` (V4).
 - Without a UUID: insert the revocation, or, when the warning is already
   revoked, accept the call only when revoker and reason are equal, and the
   time too when given. [conflict]
-- With a UUID: the UUID is required [rule]; the warning must exist [missing];
-  the revoker must be able to moderate [permission]; take the
-  warning-command lock; a revocation with that UUID must have the same
-  warning, revoker, reason and time when given [conflict] and is returned; a
-  warning already revoked by another operation fails [rule].
+- With a UUID: the UUID is required [rule]. Take the warning-command lock on
+  it. When a revocation with that UUID exists: warning, revoker and reason
+  must be equal, and the time too when given [conflict]; return the stored
+  revocation without a permission check (DEC-10, SR-MOD-03).
+- With a new UUID: the warning must exist [missing]; the revoker must be able
+  to moderate [permission]; a warning already revoked by another operation
+  fails [rule]; otherwise revoke the warning (SR-MOD-04).
 
 ### SR-MOD-06 Warning history
 
@@ -2533,8 +2535,9 @@ Source: `_enqueue_notification` (V7).
 - Backed by: expiry after the due time; role work exactly with a target and a
   generation and without a channel; war kinds exactly with a war and a clan;
   `war_reminder` exactly with an offset; report kinds exactly with a report
-  and a revision; one reminder per war, clan and offset; one catch-up per war
-  and clan; one operation per report revision; `event_version` 1.
+  and a revision; one reminder per war, clan and offset; at most one `pending`
+  or `in_flight` catch-up per war and clan (SR-NTF-12); one operation per
+  report revision; `event_version` 1.
 
 - Suppression evidence (NOTIFY-016): whenever the service sets `expired` or
   `superseded`, it inserts `fact_notification_disposition` in the same

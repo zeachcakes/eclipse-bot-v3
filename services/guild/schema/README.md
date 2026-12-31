@@ -432,9 +432,10 @@ with its source, failure class and tests.
   transfer request for `verification_max_age_seconds`, 900 by default. An
   approved transfer completes with the verification its request recorded, so
   staff approval and a points read can come later. A new link needs current
-  membership in a tracked clan. A member with links has exactly one primary: a
-  partial unique index allows at most one, and the service makes it exactly
-  one. Every change of a member's primary is kept in
+  membership in a tracked clan. A member with links has at most one primary,
+  enforced by a partial unique index. The service keeps exactly one, except
+  after an approved transfer took the primary: then the member has none until
+  they choose one. Every change of a member's primary is kept in
   `fact_primary_account_change`. An account's first-ever link can backfill its earlier history, the same
   member's relink continues their attribution episode, and a different member
   starts a new one.
