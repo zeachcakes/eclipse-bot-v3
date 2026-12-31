@@ -45,7 +45,7 @@ their database, how much coverage is required, and what formats the code?
 | Architecture | `test`, part of `check` | ArchUnit rules for layers, contexts and the pure core (ADR 0013) |
 | Database | Separate source set and task, its own CI step | Repositories, locks, constraint translation, grants, idempotency and concurrent workers |
 
-- Database tests start PostgreSQL 18 with Testcontainers, at the image of
+- Database tests start PostgreSQL 19 with Testcontainers, at the image of
   `compose.yaml`. They apply the service's Flyway migrations as the migration
   role and run the code under test as the application role, so a missing
   grant fails the test.

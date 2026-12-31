@@ -173,7 +173,7 @@ statuses below are a proposed default; settle them with the gRPC contract work
 
 - Unit tests use no database and no full Spring context. Use fixed or stepping
   clocks.
-- Database tests use Testcontainers PostgreSQL 18, migrate as the migration
+- Database tests use Testcontainers PostgreSQL 19, migrate as the migration
   role and run as the application role. Locally, they may use a disposable
   database on an existing server, never the development database.
 - Concurrency acceptance cases use two connections on separate threads.
