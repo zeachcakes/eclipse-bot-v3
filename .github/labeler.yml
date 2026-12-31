@@ -30,3 +30,6 @@ ci:
 dependencies:
   - changed-files:
       - any-glob-to-any-file: ["gradle/libs.versions.toml", "gradle/wrapper/**", "mise.lock", "**/package.json", "**/package-lock.json"]
+  # Dependabot adds this label itself. Without this rule, sync-labels removes it from updates that change
+  # none of the paths above, such as action pins, compose.yaml and pre-commit hooks.
+  - head-branch: ["^dependabot/"]

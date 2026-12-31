@@ -1,12 +1,11 @@
 # Pull request labels (ADR 0008).
 # sync: applies .github/labels.yml to the repository labels.
 # label: labels each pull request by the paths it changes, using the rules in .github/labeler.yml.
-# Each job runs only for its own events, so the sync job's checkout never runs on pull_request_target.
-# pull_request_target gives the label job a write token even on fork PRs, so that job must never check
-# out or run PR code.
+# Each job runs only for its own events, so a pull request never changes the repository labels.
+# GitHub blocks pull_request_target on public repositories by default, so the label job uses pull_request.
 name: Labels
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] the label job never checks out or runs PR code
+  pull_request:
   push:
     branches: [main]
     paths: [.github/labels.yml, .github/workflows/labels.yml]
@@ -31,7 +30,8 @@ jobs:
           # Deleting a label strips it from every issue and PR, so labels missing from the file are kept.
           skip-delete: true
   label:
-    if: github.event_name == 'pull_request_target'
+    # A pull request from a fork gets a read-only token, which cannot set labels. Label it by hand.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -41,7 +41,13 @@ jobs:
       group: labels-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      # Nothing is checked out, so the labeler reads .github/labeler.yml from main through the API.
+      # The rules come from main, not from the pull request. This token cannot create labels, and the sync job
+      # creates a new one only after the merge, so an unmerged rule could name a label that does not exist.
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
       - name: Label by changed paths
         uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:

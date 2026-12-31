@@ -21,6 +21,7 @@ What runs on pull requests and on `main`, how are pull requests labeled, what ke
 * An advanced CodeQL workflow instead of default setup.
 * A PostgreSQL service container instead of `compose.yaml`.
 * The title check as a job in the CI workflow.
+* `pull_request_target` instead of `pull_request` for labels, allowed by a GitHub Actions policy.
 
 ## Decision Outcome
 
@@ -32,12 +33,14 @@ Chosen option: "GitHub Actions workflows with Dependabot, CodeQL default setup a
 * An advanced CodeQL workflow is one more file with pins to maintain.
 * A service container repeats the image digest from `compose.yaml`, and the two copies could drift.
 * A title check needs the `edited` event. In the CI workflow, a title edit would rerun the build, or show it as skipped and hide a failure.
+* `pull_request_target` would also label pull requests from forks, but GitHub blocks it on public repositories by default. The policy that allows it is a repository setting, so it is not reviewed in pull requests.
 
 ### Rules for every workflow
 
 * Pin each action to a full commit SHA, with its version in a comment.
 * Set `permissions: {}` at the top of the workflow, and give each job only the permissions it needs.
-* Use `pull_request_target` only in a job that never checks out or runs the pull request's code. In a workflow with that trigger, give every job an `if:` on `github.event_name`, so a job that checks out code never runs on it.
+* Use `pull_request`, not `pull_request_target`, which gives runs for pull requests from forks a write token and access to secrets.
+* In a workflow whose jobs belong to different events, give every job an `if:` on `github.event_name`, so a job never runs on another job's event.
 * Never put text that a pull request author controls, such as `${{ github.event.pull_request.title }}`, into a script. Read it from the event payload inside the script.
 * Run jobs on a named runner image, such as `ubuntu-24.04`, not `ubuntu-latest`.
 * `actionlint`, `yamlfmt` and zizmor check workflows in pre-commit.
@@ -61,13 +64,14 @@ Chosen option: "GitHub Actions workflows with Dependabot, CodeQL default setup a
 * A new service gets its own label. Define every path label in both `.github/labels.yml` (name, color and description) and `.github/labeler.yml` (paths). `labels.yml` also defines labels for planning issues, which the labeler never applies.
 * GitHub's default `documentation` label is reused for documentation paths. GitHub's other default labels stay as they are, for issues.
 * A push to `main` that changes `labels.yml` updates the repository's labels. This sync uses `skip-delete`, because deleting a label removes it from every issue and pull request. Delete labels by hand, or rename them with `from_name`.
-* `pull_request_target` takes the labels workflow and `labeler.yml` from `main`, so changes to either apply only after they are merged.
+* The labeler reads `labeler.yml` from `main`, so a change to the rules applies only after it is merged. Its token cannot create labels, and the sync creates a new label only after the merge, so an unmerged rule could name a label that does not exist.
+* A pull request from a fork gets a read-only token, so the labeler skips it. Label it by hand.
 
 ### Dependabot
 
 * Dependabot updates the action pins, Gradle (the version catalog and the wrapper), the PostgreSQL image, the pre-commit hook revision and the npm packages of `services/discord`.
 * Each ecosystem gets one grouped pull request a week. Releases younger than seven days are skipped, because they are the likeliest to be broken or malicious.
-* Titles use the `chore` type with a scope, so they pass the title check. Dependabot opens its pull requests with the `dependencies` label.
+* Titles use the `chore` type with a scope, so they pass the title check. Dependabot opens its pull requests with the `dependencies` label. The rule for that label also matches `dependabot/` branches, because the labeler would otherwise remove it from updates that change none of its paths.
 * Dependabot does not support mise, so update the tools in `mise.toml` by hand.
 
 ### Security scanning
@@ -84,6 +88,7 @@ Chosen option: "GitHub Actions workflows with Dependabot, CodeQL default setup a
 * Good, because insecure workflow patterns fail locally, before they are pushed.
 * Bad, because the build job needs Docker and a database, so it is slower than a plain Gradle build.
 * Bad, because a new path label goes in two files, and a label change cannot be previewed before it is merged.
+* Bad, because a pull request from a fork is labeled by hand, and one with a merge conflict is labeled only after the conflict is resolved.
 * Bad, because changes to the CodeQL default setup are not reviewed in pull requests.
 * Bad, because the title check and the label sync run third-party actions, and the token of the label sync can write issues.
 
@@ -91,5 +96,5 @@ Chosen option: "GitHub Actions workflows with Dependabot, CodeQL default setup a
 
 * Files: [CI](../../.github/workflows/ci.yml), [title](../../.github/workflows/pr-title.yml) and [labels](../../.github/workflows/labels.yml) workflows, [label definitions](../../.github/labels.yml), [path rules](../../.github/labeler.yml), [Dependabot](../../.github/dependabot.yml) and [pre-commit](../../.pre-commit-config.yaml) configuration.
 * To repeat the build job against a [throwaway database](../../services/guild/schema/README.md#full-check-in-a-throwaway-container), supply its settings explicitly and set `MISE_NO_ENV=1`.
-* GitHub: [`pull_request_target`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target), [secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use) and [code scanning setup](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning).
+* GitHub: [the default block on `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target), [secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use) and [code scanning setup](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning).
 * [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and [zizmor](https://docs.zizmor.sh/).
