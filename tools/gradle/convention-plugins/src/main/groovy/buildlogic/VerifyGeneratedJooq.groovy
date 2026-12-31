@@ -29,7 +29,7 @@ abstract class VerifyGeneratedJooq extends DefaultTask {
                 SchemaFiles.read(generatedDirectory.get().asFile, '.java'))
         } catch (IOException | IllegalArgumentException failure) {
             throw new GradleException("Generated jOOQ sources for ${schemaProjectPath.get()} are missing or stale.\n" +
-                "Configure this service's database settings and run:\n./gradlew ${preparationTaskPath.get()}")
+                "Configure this service's database settings and run:\n./gradlew ${preparationTaskPath.get()} --no-configuration-cache")
         }
     }
 }
