@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import org.jooq.DSLContext;
+import org.jooq.SQLDialect;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.env.YamlPropertySourceLoader;
@@ -72,6 +73,8 @@ class JdbcConfigurationTest {
                     var provider = context.getBean(DSLContext.class).configuration().transactionProvider();
                     assertThat(provider).isInstanceOf(SpringTransactionProvider.class)
                             .hasFieldOrPropertyWithValue("transactionManager", transactionManager);
+                    // Without spring.jooq.sql-dialect, Boot opens a connection at startup to find the dialect.
+                    assertThat(context.getBean(DSLContext.class).dialect()).isEqualTo(SQLDialect.POSTGRES);
 
                     assertThat(context.getEnvironment().getProperty("spring.threads.virtual.enabled"))
                             .isEqualTo("true");

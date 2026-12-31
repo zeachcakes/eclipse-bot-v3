@@ -66,7 +66,7 @@ These rules apply to every convention:
 ### Version alignment
 
 * The jOOQ plugin's own `org.jooq` dependencies are excluded and `jooq-codegen` is pinned from the catalog, so the plugin's DSL, the generator and the runtime all use one jOOQ version. The jOOQ plugin defaults to a different jOOQ version, so `service-schema-conventions` sets `jooq.version` explicitly.
-* Flyway is build tooling only. Its version comes from the catalog, not from the version Spring Boot manages. Spring Boot's platform stays off the plugin build's classpath, so it cannot downgrade Flyway.
+* Flyway never runs in a server. It runs in the schema tasks ([ADR 0007](0007-per-service-database-schemas.md)), where its version comes from the catalog, not from the version Spring Boot manages. Spring Boot's platform stays off the plugin build's classpath, so it cannot downgrade Flyway. The database tests apply the same migrations ([ADR 0015](0015-java-testing-and-code-quality.md)).
 * The PostgreSQL JDBC driver is pinned in the catalog.
 * Error Prone hooks into `javac` internals, so check it against the toolchain whenever the JDK changes. Error Prone and NullAway versions move together, because a NullAway release may not load with a different Error Prone release.
 * Related pins change together. Check what actually resolves, not only what the catalog declares:
